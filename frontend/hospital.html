@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<form onsubmit="return false;">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodLink — Hospital Portal</title>
+    <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+    <div class="page-container">
+        <a href="/home" class="back-btn">← Back</a>
+
+        <h1 class="page-title">🏥 Hospital Portal</h1>
+        <p class="page-subtitle">Request blood and find the nearest donor instantly.</p>
+
+        <div class="alert alert-success" id="success-alert"></div>
+        <div class="alert alert-error" id="error-alert"></div>
+
+        <div class="form-group">
+            <label>Hospital Name</label>
+            <input type="text" id="hospital_name" placeholder="Enter hospital name"/>
+        </div>
+
+        <div class="form-group">
+            <label>Hospital Phone</label>
+            <input type="text" id="hospital_phone" placeholder="Enter hospital phone number"/>
+        </div>
+
+        <div class="form-group">
+            <label>Blood Type Needed</label>
+            <select id="blood_type">
+                <option value="">Select blood type</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Hospital Location</label>
+            <div class="location-box" onclick="getLocation()">
+                <span class="location-icon">📍</span>
+                <span id="location-text">Click to detect hospital location</span>
+            </div>
+            <div id="map"></div>
+        </div>
+
+        <button type="button" class="submit-btn" id="submit-btn" onclick="createRequest()">
+    🩸 Find Nearest Donor
+</button>
+
+        <!-- Results Section -->
+        <div id="results-section" style="display:none; margin-top:40px;">
+            <h2 style="color:#fff; margin-bottom:20px;">🔍 Search Results</h2>
+
+            <div id="request-status" class="status-card">
+    <div class="status-header">
+        <span id="status-badge" class="badge badge-pending">Searching...</span>
+        <span id="status-time" style="color:#666; font-size:0.85rem;"></span>
+    </div>
+    <p id="status-message" style="color:#aaa; margin-top:10px; font-size:0.95rem;"></p>
+
+    <!-- Countdown Timer -->
+    <div id="timer-section" style="display:none; margin-top:20px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <span style="color:#aaa; font-size:0.85rem;">⏱ Auto-escalating to next donor in</span>
+            <span id="countdown-text" style="color:#ffc107; font-weight:700; font-size:1rem;">5:00</span>
+        </div>
+        <div style="background:#2a2a2a; border-radius:50px; height:6px; width:100%;">
+            <div id="timer-bar" style="background:#ffc107; height:6px; border-radius:50px; width:100%; transition:width 1s linear;"></div>
+        </div>
+        <p style="color:#666; font-size:0.8rem; margin-top:8px;">
+            If the donor does not respond within 5 minutes, the next nearest donor will be contacted automatically.
+        </p>
+    </div>
+</div>
+
+            <div id="donor-card" style="display:none;" class="status-card donor-info-card">
+                <h3 style="color:#e53935; margin-bottom:15px;">🙋 Matched Donor</h3>
+                <div class="donor-detail">
+                    <span class="detail-label">Name</span>
+                    <span id="donor-name" class="detail-value"></span>
+                </div>
+                <div class="donor-detail">
+                    <span class="detail-label">Blood Type</span>
+                    <span id="donor-blood" class="detail-value"></span>
+                </div>
+                <div class="donor-detail">
+                    <span class="detail-label">Distance</span>
+                    <span id="donor-distance" class="detail-value"></span>
+                </div>
+                <div class="donor-detail">
+                    <span class="detail-label">Phone</span>
+                    <span id="donor-phone" class="detail-value"></span>
+                </div>
+                <div id="donor-map" style="height:200px; border-radius:10px; margin-top:15px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .status-card {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .donor-info-card {
+            border-color: #e53935;
+        }
+
+        .status-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .badge {
+            padding: 6px 14px;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-pending {
+            background: rgba(255, 193, 7, 0.15);
+            color: #ffc107;
+            border: 1px solid #ffc107;
+        }
+
+        .badge-matched {
+            background: rgba(76, 175, 80, 0.15);
+            color: #4caf50;
+            border: 1px solid #4caf50;
+        }
+
+        .badge-searching {
+            background: rgba(33, 150, 243, 0.15);
+            color: #2196f3;
+            border: 1px solid #2196f3;
+        }
+
+        .donor-detail {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #2a2a2a;
+        }
+
+        .donor-detail:last-of-type {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: #666;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .detail-value {
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+    </style>
+
+    <script>
+        const API = window.location.origin;
+        let latitude = null;
+        let longitude = null;
+        let map = null;
+        let marker = null;
+        let pollingInterval = null;
+
+        function getLocation() {
+            const locationText = document.getElementById('location-text');
+            locationText.textContent = "Detecting location...";
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    latitude = position.coords.latitude;
+                    longitude = position.coords.longitude;
+                    locationText.textContent = "📍 Location detected";
+
+                    const mapDiv = document.getElementById('map');
+                    mapDiv.style.display = 'block';
+
+                    if (!map) {
+                        map = L.map('map').setView([latitude, longitude], 15);
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            attribution: '© OpenStreetMap'
+                        }).addTo(map);
+                    } else {
+                        map.setView([latitude, longitude], 15);
+                    }
+
+                    if (marker) {
+                        marker.setLatLng([latitude, longitude]);
+                    } else {
+                        marker = L.marker([latitude, longitude])
+                            .addTo(map)
+                            .bindPopup("🏥 Hospital Location")
+                            .openPopup();
+                    }
+                },
+                function() {
+                    locationText.textContent = "Location access denied.";
+                }
+            );
+        }
+
+       async function createRequest() {
+            const hospital_name = document.getElementById('hospital_name').value.trim();
+            const hospital_phone = document.getElementById('hospital_phone').value.trim();
+            const blood_type = document.getElementById('blood_type').value;
+
+            const errorAlert = document.getElementById('error-alert');
+            const successAlert = document.getElementById('success-alert');
+
+            if (!hospital_name || !hospital_phone || !blood_type) {
+                errorAlert.textContent = "⚠️ Please fill in all fields.";
+                errorAlert.style.display = 'block';
+                return;
+            }
+
+            if (!latitude || !longitude) {
+                errorAlert.textContent = "⚠️ Please allow location access first.";
+                errorAlert.style.display = 'block';
+                return;
+            }
+
+            errorAlert.style.display = 'none';
+
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.textContent = "Searching for donors...";
+
+            try {
+                const response = await fetch(`${API}/requests/create`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        hospital_name, hospital_phone,
+                        blood_type, latitude, longitude
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    successAlert.textContent = "✅ Request created. Searching for nearest donor...";
+                    successAlert.style.display = 'block';
+
+                    // Show results section
+                    document.getElementById('results-section').style.display = 'block';
+                    document.getElementById('status-message').textContent = 
+                        `Looking for ${blood_type} donors near you. Donor will be notified via email.`;
+                    document.getElementById('status-time').textContent = new Date().toLocaleTimeString();
+
+                    // Start polling for updates
+                    startPolling(data.id);
+
+                    btn.textContent = "✅ Request Sent";
+                } else {
+                    errorAlert.textContent = `⚠️ ${data.detail}`;
+                    errorAlert.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = "🩸 Find Nearest Donor";
+                }
+            } catch(e) {
+                errorAlert.textContent = "⚠️ Could not connect to server.";
+                errorAlert.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = "🩸 Find Nearest Donor";
+            }
+        }
+        let countdownInterval = null;
+let countdownSeconds = 300; // 5 minutes
+
+function startCountdown() {
+    // Reset
+    countdownSeconds = 300;
+    document.getElementById('timer-section').style.display = 'block';
+    updateCountdownDisplay();
+
+    if (countdownInterval) clearInterval(countdownInterval);
+
+    countdownInterval = setInterval(() => {
+        countdownSeconds--;
+        updateCountdownDisplay();
+
+        if (countdownSeconds <= 0) {
+            clearInterval(countdownInterval);
+            // Reset timer for next donor
+            countdownSeconds = 300;
+            startCountdown();
+        }
+    }, 1000);
+}
+
+function updateCountdownDisplay() {
+    const minutes = Math.floor(countdownSeconds / 60);
+    const seconds = countdownSeconds % 60;
+    const display = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    document.getElementById('countdown-text').textContent = display;
+
+    // Update progress bar
+    const percentage = (countdownSeconds / 300) * 100;
+    document.getElementById('timer-bar').style.width = `${percentage}%`;
+
+    // Change color as time runs out
+    const bar = document.getElementById('timer-bar');
+    const text = document.getElementById('countdown-text');
+    if (countdownSeconds <= 60) {
+        bar.style.background = '#e53935';
+        text.style.color = '#e53935';
+    } else if (countdownSeconds <= 120) {
+        bar.style.background = '#ff9800';
+        text.style.color = '#ff9800';
+    } else {
+        bar.style.background = '#ffc107';
+        text.style.color = '#ffc107';
+    }
+}
+
+
+
+        function startPolling(requestId) {
+            
+    pollingInterval = setInterval(async () => {
+        
+        try {
+            const response = await fetch(`${API}/requests/${requestId}`);
+            const data = await response.json();
+
+            const badge = document.getElementById('status-badge');
+            const statusMessage = document.getElementById('status-message');
+            if (countdownInterval === null) startCountdown();
+            if (data.status === 'matched' && data.matched_donor_id) {
+                clearInterval(pollingInterval);
+                clearInterval(countdownInterval); // stop timer
+                document.getElementById('timer-section').style.display = 'none'; // hide timer
+                badge.textContent = "Donor Matched ✅";
+                badge.className = "badge badge-matched";
+                statusMessage.textContent = "A donor has accepted the request and is on the way to your hospital.";
+
+                // Fetch donor details
+                const donorRes = await fetch(`${API}/donors/${data.matched_donor_id}`);
+                const donor = await donorRes.json();
+
+                // Show donor card
+                document.getElementById('donor-card').style.display = 'block';
+                document.getElementById('donor-name').textContent = donor.name;
+                document.getElementById('donor-blood').textContent = donor.blood_type;
+                document.getElementById('donor-phone').textContent = donor.phone;
+
+                const dist = calculateDistance(
+                    latitude, longitude,
+                    donor.latitude, donor.longitude
+                );
+                document.getElementById('donor-distance').textContent =
+                    `${dist.toFixed(2)} km away`;
+
+                // Show donor on map
+                const donorMap = L.map('donor-map').setView(
+                    [donor.latitude, donor.longitude], 13
+                );
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap'
+                }).addTo(donorMap);
+
+                L.marker([latitude, longitude])
+                    .addTo(donorMap)
+                    .bindPopup("🏥 Hospital")
+                    .openPopup();
+
+                L.marker([donor.latitude, donor.longitude])
+                    .addTo(donorMap)
+                    .bindPopup("🙋 Donor")
+                    .openPopup();
+
+            } else if (data.status === 'no_donors_found') {
+                clearInterval(pollingInterval);
+                clearInterval(countdownInterval); // stop timer
+                document.getElementById('timer-section').style.display = 'none'; // hide timer
+                badge.textContent = "No Donors Found ❌";
+                badge.className = "badge badge-error";
+                statusMessage.textContent = "No available donors found nearby for this blood type. Please try again later or contact blood banks directly.";
+
+            } else if (data.status === 'pending') {
+                badge.textContent = "Searching...";
+                badge.className = "badge badge-searching";
+                statusMessage.textContent = "Looking for nearest available donor. They will be notified via email.";
+            }
+
+        } catch(e) {
+            console.log("Polling error", e);
+        }
+    }, 3000);
+}
+
+                   
+         
+
+     
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        }
+    </script>
+</form>
+</body>
+</html>

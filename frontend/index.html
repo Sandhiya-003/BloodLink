@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodLink</title>
+    <link rel="stylesheet" href="/static/style.css">
+
+</head>
+<body>
+    <div class="landing-container">
+        
+        <div class="hero">
+            <div class="logo">🩸 BloodLink</div>
+            <h1>Every Second Counts</h1>
+            <p>Connecting hospitals with nearby blood donors instantly during emergencies</p>
+
+        <div class="cards">
+    <div class="card donor-card">
+        <div class="card-icon">🙋</div>
+        <h2>I'm a Donor</h2>
+        <p>Register as a blood donor and help save lives near you</p>
+        <button class="btn btn-donor" 
+            onclick="window.location.href='/donor'"
+            style="margin-bottom:10px;">
+            Register as Donor
+        </button>
+        <button class="btn btn-donor"
+            style="background:transparent; border:1px solid #e53935; color:#e53935;"
+            onclick="window.location.href='/dashboard'">
+            Donor Login
+        </button>
+    </div>
+
+    <div class="card hospital-card" 
+        onclick="window.location.href='/hospital'"
+        style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+            <div class="card-icon">🏥</div>
+            <h2>I'm a Hospital</h2>
+            <p>Request blood instantly and find the nearest available donor</p>
+        </div>
+        <button class="btn btn-hospital" style="margin-top:25px;">
+            Request Blood
+        </button>
+        <div style="height:48px;"></div>
+    </div>
+</div>
+          
+
+        <div class="stats">
+            <div class="stat">
+                <h3 id="total-donors">0</h3>
+                <p>Registered Donors</p>
+            </div>
+            <div class="stat">
+                <h3 id="total-requests">0</h3>
+                <p>Requests Fulfilled</p>
+            </div>
+            <div class="stat">
+                <h3>5 min</h3>
+                <p>Average Response Time</p>
+            </div>
+        </div>
+
+    </div>
+    <script>
+        // Fetch live stats
+        async function loadStats() {
+            try {
+                const donors = await fetch('http://localhost:8000/donors').then(r => r.json());
+                const requests = await fetch('http://localhost:8000/requests').then(r => r.json());
+                document.getElementById('total-donors').textContent = donors.length;
+                const fulfilled = requests.filter(r => r.status === 'matched' || r.status === 'fulfilled').length;
+                document.getElementById('total-requests').textContent = fulfilled;
+            } catch(e) {
+                console.log('API not reachable');
+            }
+        }
+        loadStats();
+    </script>
+</body>
+</html>

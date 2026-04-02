@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodLink — Donor Response</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;">
+        <div style="max-width:480px; width:100%; text-align:center;">
+
+            <div class="logo" style="margin-bottom:30px;">🩸 BloodLink</div>
+
+            <!-- Loading State -->
+            <div id="loading-state">
+                <div class="spinner"></div>
+                <p style="color:#aaa; margin-top:20px;">Processing your response...</p>
+            </div>
+
+            <!-- Accepted State -->
+            <div id="accepted-state" style="display:none;">
+                <div style="font-size:5rem; margin-bottom:20px;">✅</div>
+                <h1 style="color:#4caf50; font-size:2rem; margin-bottom:15px;">
+                    Thank You!
+                </h1>
+                <p style="color:#aaa; font-size:1rem; line-height:1.6; margin-bottom:30px;">
+                    You have accepted the blood donation request. Please head to the hospital as soon as possible. You are saving a life today.
+                </p>
+                <div id="hospital-info" class="info-card"></div>
+                <a href="/home" class="submit-btn" 
+                   style="display:block; margin-top:25px; text-decoration:none; padding:16px;">
+                    Go to Home
+                </a>
+            </div>
+
+            <!-- Declined State -->
+            <div id="declined-state" style="display:none;">
+                <div style="font-size:5rem; margin-bottom:20px;">❌</div>
+                <h1 style="color:#e53935; font-size:2rem; margin-bottom:15px;">
+                    Response Recorded
+                </h1>
+                <p style="color:#aaa; font-size:1rem; line-height:1.6; margin-bottom:30px;">
+                    You have declined this request. We completely understand. The next nearest donor will be contacted automatically.
+                </p>
+                <p style="color:#666; font-size:0.9rem; margin-bottom:25px;">
+                    If your availability changes, please update your profile.
+                </p>
+                <a href="/home" class="submit-btn"
+                   style="display:block; text-decoration:none; padding:16px;">
+                    Go to Home
+                </a>
+            </div>
+
+            <!-- Error State -->
+            <div id="error-state" style="display:none;">
+                <div style="font-size:5rem; margin-bottom:20px;">⚠️</div>
+                <h1 style="color:#ffc107; font-size:2rem; margin-bottom:15px;">
+                    Something Went Wrong
+                </h1>
+                <p style="color:#aaa; font-size:1rem; line-height:1.6; margin-bottom:30px;">
+                    This link may have already been used or expired. Please check your email for the latest request.
+                </p>
+                <a href="/home" class="submit-btn"
+                   style="display:block; text-decoration:none; padding:16px;">
+                    Go to Home
+                </a>
+            </div>
+
+        </div>
+    </div>
+
+    <style>
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #2a2a2a;
+            border-top: 4px solid #e53935;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .info-card {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: left;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #2a2a2a;
+            font-size: 0.9rem;
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            color: #666;
+        }
+
+        .info-value {
+            color: #fff;
+            font-weight: 600;
+        }
+    </style>
+
+    <script>
+        const API = window.location.origin;
+
+        async function processResponse() {
+            // Get params from URL
+            const params = new URLSearchParams(window.location.search);
+            const request_id = params.get('request_id');
+            const donor_id = params.get('donor_id');
+            const response = params.get('response');
+
+            if (!request_id || !donor_id || !response) {
+                showState('error');
+                return;
+            }
+
+            try {
+                const res = await fetch(
+                    `${API}/respond?request_id=${request_id}&donor_id=${donor_id}&response=${response}`
+                );
+                const data = await res.json();
+
+                if (res.ok) {
+                    if (response === 'accepted') {
+                        // Fetch request details to show hospital info
+                        const reqRes = await fetch(`${API}/requests/${request_id}`);
+                        const reqData = await reqRes.json();
+
+                        document.getElementById('hospital-info').innerHTML = `
+                            <div class="info-row">
+                                <span class="info-label">Hospital</span>
+                                <span class="info-value">${reqData.hospital_name}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Contact</span>
+                                <span class="info-value">${reqData.hospital_phone}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Blood Type Needed</span>
+                                <span class="info-value">${reqData.blood_type}</span>
+                            </div>
+                        `;
+                        showState('accepted');
+                    } else {
+                        showState('declined');
+                    }
+                } else {
+                    showState('error');
+                }
+            } catch(e) {
+                showState('error');
+            }
+        }
+
+        function showState(state) {
+            document.getElementById('loading-state').style.display = 'none';
+            document.getElementById('accepted-state').style.display = 'none';
+            document.getElementById('declined-state').style.display = 'none';
+            document.getElementById('error-state').style.display = 'none';
+            document.getElementById(`${state}-state`).style.display = 'block';
+        }
+
+        processResponse();
+    </script>
+</body>
+</html>

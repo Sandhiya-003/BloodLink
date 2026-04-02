@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodLink — Donor Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+    <!-- Login Section -->
+    <div id="login-section" class="page-container">
+        <a href="/home" class="back-btn">← Back</a>
+        <h1 class="page-title">🙋 Donor Login</h1>
+        <p class="page-subtitle">Login to view your dashboard and respond to requests.</p>
+
+        <div class="alert alert-error" id="login-error"></div>
+
+        <div class="form-group">
+            <label>Phone Number</label>
+            <input type="text" id="login-phone" placeholder="Enter your phone number"/>
+        </div>
+
+        <div class="form-group">
+            <label>Email Address</label>
+            <input type="email" id="login-email" placeholder="Enter your email address"/>
+        </div>
+
+        <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="login-password" placeholder="Enter your password"/>
+        </div>
+
+        <button type="button" class="submit-btn" id="login-btn" onclick="loginDonor()">
+            Login
+        </button>
+
+        <p style="text-align:center; margin-top:20px; color:#666; font-size:0.9rem;">
+            Not registered yet?
+            <a href="/donor" style="color:#e53935; text-decoration:none;">Register here</a>
+        </p>
+    </div>
+
+    <!-- Dashboard Section -->
+    <div id="dashboard-section" style="display:none;" class="page-container">
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+            <div>
+                <h1 class="page-title" style="margin-bottom:5px;">Welcome, <span id="donor-name-display"></span> 👋</h1>
+                <p style="color:#666; font-size:0.9rem;">Blood Type: <span id="donor-blood-display" style="color:#e53935; font-weight:700;"></span></p>
+            </div>
+            <button type="button" onclick="logout()"
+                style="background:transparent; border:1px solid #444; color:#888; padding:8px 16px; border-radius:8px; cursor:pointer; font-size:0.85rem;">
+                Logout
+            </button>
+        </div>
+
+        <!-- Availability Toggle -->
+        <div class="status-card" style="margin-bottom:20px;">
+            <h3 style="color:#fff; margin-bottom:15px; font-size:1rem;">Your Status</h3>
+            <div style="display:flex; gap:12px;">
+                <button type="button" class="toggle-btn" id="dash-btn-available"
+                        onclick="updateAvailability(true)">✅ Available to Donate</button>
+                <button type="button" class="toggle-btn" id="dash-btn-unavailable"
+                        onclick="updateAvailability(false)">❌ Not Available</button>
+            </div>
+            <div style="margin-top:15px; display:flex; gap:12px;">
+                <button type="button" class="toggle-btn" id="dash-btn-healthy"
+                        onclick="updateIllness(false)">💪 No Recent Illness</button>
+                <button type="button" class="toggle-btn" id="dash-btn-ill"
+                        onclick="updateIllness(true)">🤒 Recently Ill</button>
+            </div>
+        </div>
+
+        <!-- Pending Requests -->
+        <div class="status-card" style="margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h3 style="color:#fff; font-size:1rem;">🩸 Pending Blood Requests</h3>
+                <button type="button" onclick="loadPendingRequests()"
+                    style="background:transparent; border:1px solid #444; color:#888; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.8rem;">
+                    🔄 Refresh
+                </button>
+            </div>
+            <div id="pending-requests-list">
+                <p style="color:#666; font-size:0.9rem;">Checking for pending requests...</p>
+            </div>
+        </div>
+
+        <!-- Donor Info -->
+        <div class="status-card">
+            <h3 style="color:#fff; margin-bottom:15px; font-size:1rem;">Your Information</h3>
+            <div class="donor-detail">
+                <span class="detail-label">Phone</span>
+                <span id="info-phone" class="detail-value"></span>
+            </div>
+            <div class="donor-detail">
+                <span class="detail-label">Email</span>
+                <span id="info-email" class="detail-value"></span>
+            </div>
+            <div class="donor-detail">
+                <span class="detail-label">Blood Type</span>
+                <span id="info-blood" class="detail-value"></span>
+            </div>
+            <div class="donor-detail">
+                <span class="detail-label">Last Donated</span>
+                <span id="info-last-donated" class="detail-value"></span>
+            </div>
+        </div>
+
+    </div>
+
+    <style>
+        .status-card {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .donor-detail {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #2a2a2a;
+        }
+
+        .donor-detail:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: #666;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .detail-value {
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .request-card {
+            background: #0f0f0f;
+            border: 1px solid #e53935;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .request-card h4 {
+            color: #e53935;
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+
+        .request-detail {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 0.85rem;
+            border-bottom: 1px solid #1a1a1a;
+        }
+
+        .request-detail:last-of-type {
+            border-bottom: none;
+        }
+
+        .request-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .btn-accept {
+            flex: 1;
+            padding: 10px;
+            background: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+
+        .btn-accept:hover { background: #388e3c; }
+
+        .btn-decline {
+            flex: 1;
+            padding: 10px;
+            background: transparent;
+            color: #e53935;
+            border: 1px solid #e53935;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .btn-decline:hover {
+            background: rgba(229, 57, 53, 0.1);
+        }
+
+        .hospital-map {
+            height: 200px;
+            border-radius: 10px;
+            margin-top: 12px;
+            border: 1px solid #2a2a2a;
+        }
+    </style>
+
+    <script>
+        const API = window.location.origin;
+        let currentDonor = null;
+        let refreshInterval = null;
+        const renderedMaps = {};
+
+        async function loginDonor() {
+            const phone = document.getElementById('login-phone').value.trim();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value.trim();
+            const errorDiv = document.getElementById('login-error');
+
+            if (!phone || !email || !password) {
+                errorDiv.textContent = "⚠️ Please fill in all fields.";
+                errorDiv.style.display = 'block';
+                return;
+            }
+
+            const btn = document.getElementById('login-btn');
+            btn.disabled = true;
+            btn.textContent = "Logging in...";
+
+            try {
+                const res = await fetch(`${API}/donors/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ phone, email, password })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    currentDonor = data;
+                    showDashboard();
+                } else {
+                    errorDiv.textContent = `⚠️ ${data.detail}`;
+                    errorDiv.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = "Login";
+                }
+            } catch(e) {
+                errorDiv.textContent = "⚠️ Could not connect to server.";
+                errorDiv.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = "Login";
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('login-section').style.display = 'none';
+            document.getElementById('dashboard-section').style.display = 'block';
+
+            document.getElementById('donor-name-display').textContent = currentDonor.name;
+            document.getElementById('donor-blood-display').textContent = currentDonor.blood_type;
+            document.getElementById('info-phone').textContent = currentDonor.phone;
+            document.getElementById('info-email').textContent = currentDonor.email;
+            document.getElementById('info-blood').textContent = currentDonor.blood_type;
+            document.getElementById('info-last-donated').textContent =
+                currentDonor.last_donated || 'Not recorded';
+
+            updateAvailabilityUI(currentDonor.is_available);
+            updateIllnessUI(currentDonor.has_recent_illness);
+
+            loadPendingRequests();
+
+            refreshInterval = setInterval(loadPendingRequests, 30000);
+        }
+
+        async function loadPendingRequests() {
+            const list = document.getElementById('pending-requests-list');
+
+            try {
+                const res = await fetch(`${API}/donors/${currentDonor.id}/pending-requests`);
+                const requests = await res.json();
+
+                if (requests.length === 0) {
+                    list.innerHTML = `
+                        <div style="text-align:center; padding:20px;">
+                            <div style="font-size:2rem; margin-bottom:10px;">✅</div>
+                            <p style="color:#666; font-size:0.9rem;">No pending requests right now.</p>
+                            <p style="color:#444; font-size:0.8rem; margin-top:5px;">
+                                You will be notified via email when a hospital needs your blood type.
+                            </p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                list.innerHTML = requests.map(req => `
+                    <div class="request-card">
+                        <h4>🚨 Urgent Request — ${req.blood_type} Blood Needed</h4>
+                        <div class="request-detail">
+                            <span style="color:#666;">Hospital</span>
+                            <span style="color:#fff; font-weight:600;">${req.hospital_name}</span>
+                        </div>
+                        <div class="request-detail">
+                            <span style="color:#666;">Contact</span>
+                            <span style="color:#fff; font-weight:600;">${req.hospital_phone}</span>
+                        </div>
+                        <div class="request-detail">
+                            <span style="color:#666;">Blood Type</span>
+                            <span style="color:#e53935; font-weight:700;">${req.blood_type}</span>
+                        </div>
+                        <div class="request-detail">
+                            <span style="color:#666;">Requested At</span>
+                            <span style="color:#fff;">${new Date(req.created_at).toLocaleTimeString()}</span>
+                        </div>
+                        <p style="color:#666; font-size:0.8rem; margin-top:12px; margin-bottom:4px;">📍 Hospital Location</p>
+                        <div id="map-${req.request_id}" class="hospital-map"></div>
+                        <div class="request-actions">
+                            <button type="button" class="btn-accept"
+                                onclick="respondToRequest(${req.request_id}, 'accepted')">
+                                ✅ Accept
+                            </button>
+                            <button type="button" class="btn-decline"
+                                onclick="respondToRequest(${req.request_id}, 'declined')">
+                                ❌ Decline
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+
+                // Render map for each request
+                requests.forEach(req => {
+                    if (renderedMaps[req.request_id]) return; // skip if already rendered
+                    const mapDiv = document.getElementById(`map-${req.request_id}`);
+                    if (mapDiv && req.latitude && req.longitude) {
+                        const reqMap = L.map(`map-${req.request_id}`).setView(
+                            [req.latitude, req.longitude], 15
+                        );
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            attribution: '© OpenStreetMap'
+                        }).addTo(reqMap);
+                        L.marker([req.latitude, req.longitude])
+                            .addTo(reqMap)
+                            .bindPopup(`🏥 ${req.hospital_name}`)
+                            .openPopup();
+                        renderedMaps[req.request_id] = true;
+                    }
+                });
+
+            } catch(e) {
+                list.innerHTML = `<p style="color:#666;">Could not load requests.</p>`;
+            }
+        }
+
+        async function respondToRequest(requestId, response) {
+            try {
+                const res = await fetch(
+                    `${API}/respond?request_id=${requestId}&donor_id=${currentDonor.id}&response=${response}`
+                );
+                const data = await res.json();
+
+                if (res.ok) {
+                    if (response === 'accepted') {
+                        window.location.href =
+                            `/response?request_id=${requestId}&donor_id=${currentDonor.id}&response=accepted`;
+                    } else {
+                        loadPendingRequests();
+                    }
+                }
+            } catch(e) {
+                console.log("Response error", e);
+            }
+        }
+
+        async function updateAvailability(val) {
+            try {
+                await fetch(`${API}/donors/${currentDonor.id}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ is_available: val })
+                });
+                currentDonor.is_available = val;
+                updateAvailabilityUI(val);
+            } catch(e) {
+                console.log("Update error", e);
+            }
+        }
+
+        async function updateIllness(val) {
+            try {
+                await fetch(`${API}/donors/${currentDonor.id}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ has_recent_illness: val })
+                });
+                currentDonor.has_recent_illness = val;
+                updateIllnessUI(val);
+            } catch(e) {
+                console.log("Update error", e);
+            }
+        }
+
+        function updateAvailabilityUI(val) {
+            document.getElementById('dash-btn-available').classList.toggle('active', val);
+            document.getElementById('dash-btn-unavailable').classList.toggle('active', !val);
+        }
+
+        function updateIllnessUI(val) {
+            document.getElementById('dash-btn-healthy').classList.toggle('active', !val);
+            document.getElementById('dash-btn-ill').classList.toggle('active', val);
+        }
+
+        function logout() {
+            currentDonor = null;
+            clearInterval(refreshInterval);
+            document.getElementById('dashboard-section').style.display = 'none';
+            document.getElementById('login-section').style.display = 'block';
+            document.getElementById('login-phone').value = '';
+            document.getElementById('login-email').value = '';
+            document.getElementById('login-password').value = '';
+        }
+    </script>
+</body>
+</html>

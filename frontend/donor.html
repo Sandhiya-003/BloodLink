@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodLink — Register as Donor</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<form onsubmit="return false;">
+    <div class="page-container">
+        <a href="/home" class="back-btn">← Back</a>
+
+        <h1 class="page-title">🙋 Donor Registration</h1>
+        <p class="page-subtitle">Register once. Save lives anytime.</p>
+
+        <div class="alert alert-success" id="success-alert">
+            ✅ You are registered successfully! You will be contacted when someone nearby needs your blood type.
+        </div>
+        <div class="alert alert-error" id="error-alert"></div>
+
+        <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="name" placeholder="Enter your full name"/>
+        </div>
+
+        <div class="form-group">
+            <label>Phone Number</label>
+            <input type="text" id="phone" placeholder="Enter your phone number"/>
+        </div>
+
+        <div class="form-group">
+            <label>Email Address</label>
+            <input type="email" id="email" placeholder="Enter your email address"/>
+        </div>
+
+        <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="password" placeholder="Create a password"/>
+        </div>
+
+        <div class="form-group">
+            <label>Blood Type</label>
+            <select id="blood_type">
+                <option value="">Select blood type</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Last Donated</label>
+            <input type="date" id="last_donated"/>
+        </div>
+
+        <div class="form-group">
+            <label>Are you currently available to donate?</label>
+            <div class="toggle-group">
+                <button type="button" class="toggle-btn active" id="btn-yes"
+                        onclick="setAvailability(true)">✅ Yes, Available</button>
+                <button type="button" class="toggle-btn" id="btn-no"
+                        onclick="setAvailability(false)">❌ Not Available</button>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Do you have any recent illness?</label>
+            <div class="toggle-group">
+                <button type="button" class="toggle-btn" id="btn-ill-yes"
+                        onclick="setIllness(true)">Yes</button>
+                <button type="button" class="toggle-btn active" id="btn-ill-no"
+                        onclick="setIllness(false)">No</button>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Your Location</label>
+            <div class="location-box" onclick="getLocation()">
+                <span class="location-icon">📍</span>
+                <span id="location-text">Click to detect your location</span>
+            </div>
+            <div id="map"></div>
+        </div>
+
+        <button type="button" class="submit-btn" id="submit-btn" onclick="registerDonor()">
+            Register as Donor
+        </button>
+    </div>
+</form>
+
+    <script>
+        const API = window.location.origin;
+        let latitude = null;
+        let longitude = null;
+        let is_available = true;
+        let has_recent_illness = false;
+        let map = null;
+        let marker = null;
+
+        function setAvailability(val) {
+            is_available = val;
+            document.getElementById('btn-yes').classList.toggle('active', val);
+            document.getElementById('btn-no').classList.toggle('active', !val);
+        }
+
+        function setIllness(val) {
+            has_recent_illness = val;
+            document.getElementById('btn-ill-yes').classList.toggle('active', val);
+            document.getElementById('btn-ill-no').classList.toggle('active', !val);
+        }
+
+        function getLocation() {
+            const locationText = document.getElementById('location-text');
+            locationText.textContent = "Detecting location...";
+
+            if (!navigator.geolocation) {
+                locationText.textContent = "Geolocation not supported by your browser";
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    latitude = position.coords.latitude;
+                    longitude = position.coords.longitude;
+                    locationText.textContent = `📍 Location detected`;
+
+                    const mapDiv = document.getElementById('map');
+                    mapDiv.style.display = 'block';
+
+                    if (!map) {
+                        map = L.map('map').setView([latitude, longitude], 15);
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            attribution: '© OpenStreetMap'
+                        }).addTo(map);
+                    } else {
+                        map.setView([latitude, longitude], 15);
+                    }
+
+                    if (marker) {
+                        marker.setLatLng([latitude, longitude]);
+                    } else {
+                        marker = L.marker([latitude, longitude])
+                            .addTo(map)
+                            .bindPopup("📍 Your location")
+                            .openPopup();
+                    }
+                },
+                function(error) {
+                    locationText.textContent = "Location access denied. Please allow location access.";
+                }
+            );
+        }
+
+        async function registerDonor() {
+            const name = document.getElementById('name').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const blood_type = document.getElementById('blood_type').value;
+            const last_donated = document.getElementById('last_donated').value || null;
+
+            const errorAlert = document.getElementById('error-alert');
+            const successAlert = document.getElementById('success-alert');
+
+            if (!name || !phone || !email || !password || !blood_type) {
+                errorAlert.textContent = "⚠️ Please fill in all required fields.";
+                errorAlert.style.display = 'block';
+                successAlert.style.display = 'none';
+                return;
+            }
+
+            if (!latitude || !longitude) {
+                errorAlert.textContent = "⚠️ Please allow location access first.";
+                errorAlert.style.display = 'block';
+                successAlert.style.display = 'none';
+                return;
+            }
+
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.textContent = "Registering...";
+
+            try {
+                const response = await fetch(`${API}/donors/register`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        name, phone, email, password, blood_type,
+                        latitude, longitude,
+                        is_available, has_recent_illness,
+                        last_donated
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    successAlert.style.display = 'block';
+                    errorAlert.style.display = 'none';
+                    btn.textContent = "✅ Registered";
+                } else {
+                    errorAlert.textContent = `⚠️ ${data.detail}`;
+                    errorAlert.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = "Register as Donor";
+                }
+            } catch(e) {
+                errorAlert.textContent = "⚠️ Could not connect to server. Make sure backend is running.";
+                errorAlert.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = "Register as Donor";
+            }
+        }
+    </script>
+</body>
+</html>
